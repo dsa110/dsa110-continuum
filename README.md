@@ -1,5 +1,7 @@
 ## DSA-110 Continuum Imaging Pipeline — Overview
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#authorship-and-license)
+
 This is a **continuum imaging pipeline** for the DSA-110 (Deep Synoptic Array, 110 antennas) telescope at OVRO (Owens Valley Radio Observatory). Its science goal is to detect and monitor **variable (and possibly transient) compact radio sources** — in search of Extreme Scattering Events (ESEs) and other flux-variable phenomena — by producing daily sky mosaics and measuring per-source flux with daily cadence for weeks/months at a time.
 
 It was ported and rewritten from the older `dsa110-contimg` codebase.
@@ -79,3 +81,14 @@ HDF5 files (16 subbands × N timestamps)
 The science target is **multi-day light curves** for all detectable sources in the DSA-110 sky strip — enabling detection of ESEs, flares, and slowly-varying AGN. The pipeline exists to go from raw HDF5 → `products/lightcurves/lightcurves_*.csv` with Mooley variability metrics per source.
 
 ---
+
+### Authorship and license
+
+Jakob T. Faber developed and maintains this pipeline as part of his doctoral
+research at the California Institute of Technology (Caltech) with the
+Deep Synoptic Array (DSA-110) collaboration at Owens Valley Radio Observatory.
+
+Copyright © 2026 Jakob T. Faber. The [MIT License](LICENSE) covers Faber’s
+original contributions to this pipeline. Existing rights and license terms
+for inherited and third-party material remain in effect. See the
+[upstream notices](NOTICE) and the [camera monitor’s license](tools/dsacamera-monitor/LICENSE).

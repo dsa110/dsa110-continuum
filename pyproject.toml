@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,7 +12,8 @@ authors = [
 maintainers = [
     {name = "Jakob T. Faber", email = "jfaber@caltech.edu"}
 ]
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE", "NOTICE", "tools/dsacamera-monitor/LICENSE"]
 requires-python = ">=3.11"
 readme = "README.md"
 keywords = [
@@ -27,7 +28,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Astronomy",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
