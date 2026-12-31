@@ -94,7 +94,7 @@ dependencies = [
     # Monitor dask-ms updates for compatibility with newer dask versions
     "dask<2024.11.0",  # Required by dask-ms 0.2.25
     "distributed<2024.11.0",  # Match dask version constraint
-    "dask-ms<0.3",  # 0.3 replaces python-casacore with arcae (issue #176)
+    "dask-ms>=0.2.32,<0.3",  # 0.3 replaces python-casacore with arcae (issue #176)
     # Django integration (Phase 1: Add VAST-style monitoring UI)
     "django>=4.2,<5.0",  # LTS version with security support until April 2026
     "django-extensions>=3.2.0",  # Management command enhancements
