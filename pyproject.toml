@@ -64,6 +64,7 @@ dependencies = [
     "scienceplots>=2.0.0",  # Publication-quality plot styles (science + notebook standard)
     "casatools>=6.7.3",
     "casatasks>=6.7.3",
+    "python-casacore>=3.7.0",  # Imported directly and needed by pyuvdata write_ms
     "httpx>=0.27.0",  # HTTP client for Slack webhooks
     "bcrypt>=4.0.0",  # Secure password hashing (OWASP recommended)
     "pyyaml>=6.0.0",  # Required by docs/scripts/* health check utilities
@@ -93,6 +94,7 @@ dependencies = [
     # Monitor dask-ms updates for compatibility with newer dask versions
     "dask<2024.11.0",  # Required by dask-ms 0.2.25
     "distributed<2024.11.0",  # Match dask version constraint
+    "dask-ms<0.3",  # 0.3 replaces python-casacore with arcae (issue #176)
     # Django integration (Phase 1: Add VAST-style monitoring UI)
     "django>=4.2,<5.0",  # LTS version with security support until April 2026
     "django-extensions>=3.2.0",  # Management command enhancements
