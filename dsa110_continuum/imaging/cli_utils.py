@@ -105,6 +105,49 @@ def detect_datacolumn(ms_path: str) -> str:
         ) from e
 
 
+def _cell_from_uv(umax_m: float, freq_hz: float) -> float:
+    """Return 1/5 of 0.5 * lambda / umax in arcsec, clipped to [0.1, 60]."""
+    if not (np.isfinite(umax_m) and umax_m > 0 and np.isfinite(freq_hz) and freq_hz > 0):
+        raise RuntimeError(f"invalid umax ({umax_m} m) or frequency ({freq_hz} Hz)")
+    theta_rad = 0.5 * (299_792_458.0 / freq_hz) / umax_m
+    return float(max(0.1, min(60.0, np.degrees(theta_rad) * 3600.0 / 5.0)))
+
+
+def _uv_groups_daskms(ms_path: str) -> tuple[float, list[int]]:
+    """Return max |u| in metres and the DATA_DESC_ID of each (field, data description) group."""
+    from daskms import xds_from_ms  # type: ignore[import]
+
+    umax = 0.0
+    ddids = []
+    for ds in xds_from_ms(ms_path, columns=["UVW", "DATA"]):
+        uvw = np.asarray(ds.UVW.data.compute())
+        umax = max(umax, float(np.nanmax(np.abs(uvw[:, 0]))))
+        ddids.append(int(ds.attrs["DATA_DESC_ID"]))
+    return umax, ddids
+
+
+def _uv_groups_casa(ms_path: str) -> tuple[float, list[int]]:
+    """Return the same values as :func:`_uv_groups_daskms`, read with CASA tables."""
+    with table(ms_path, readonly=True) as main_tbl:
+        if main_tbl.nrows() == 0:
+            raise RuntimeError("the main table has no rows")
+        umax = float(np.nanmax(np.abs(main_tbl.getcol("UVW")[:, 0])))
+        groups = np.column_stack([main_tbl.getcol("FIELD_ID"), main_tbl.getcol("DATA_DESC_ID")])
+    return umax, np.unique(groups, axis=0)[:, 1].tolist()
+
+
+def _mean_group_freq(ms_path: str, ddids: list[int]) -> float:
+    """Average the mean channel frequency (Hz) of each group's spectral window."""
+    with table(f"{ms_path}::DATA_DESCRIPTION", readonly=True) as dd:
+        spw_ids = dd.getcol("SPECTRAL_WINDOW_ID")
+    if any(not 0 <= ddid < len(spw_ids) for ddid in ddids):
+        raise RuntimeError(f"DATA_DESC_ID values {ddids} do not fit {len(spw_ids)} descriptions")
+    with table(f"{ms_path}::SPECTRAL_WINDOW", readonly=True) as spw:
+        # Cell by cell: windows may have different channel counts
+        freqs = [np.nanmean(spw.getcell("CHAN_FREQ", int(spw_ids[ddid]))) for ddid in ddids]
+    return float(np.nanmean(freqs))
+
+
 def default_cell_arcsec(ms_path: str) -> float:
     """Estimate cell size (arcsec) as a fraction of synthesized beam.
 
@@ -113,51 +156,27 @@ def default_cell_arcsec(ms_path: str) -> float:
 
     Parameters
     ----------
+    ms_path : str
+        Path to the Measurement Set.
+
+    Raises
+    ------
+    RuntimeError
+        If the UV extent or frequency cannot be read with dask-ms or CASA.
     """
     try:
-        from daskms import xds_from_ms  # type: ignore[import]
-
-        dsets = xds_from_ms(ms_path, columns=["UVW", "DATA"], chunks={})
-        umax = 0.0
-        freq_list: list[float] = []
-        for ds in dsets:
-            uvw = np.asarray(ds.UVW.data.compute())
-            umax = max(umax, float(np.nanmax(np.abs(uvw[:, 0]))))
-            # derive mean freq per ddid
-            with table(f"{ms_path}::DATA_DESCRIPTION", readonly=True) as dd:
-                spw_map = dd.getcol("SPECTRAL_WINDOW_ID")
-                spw_id = int(spw_map[ds.attrs["DATA_DESC_ID"]])
-            with table(f"{ms_path}::SPECTRAL_WINDOW", readonly=True) as spw:
-                chan = spw.getcol("CHAN_FREQ")[spw_id]
-            freq_list.append(float(np.nanmean(chan)))
-        if umax <= 0 or not freq_list:
-            raise RuntimeError("bad umax or freq")
-        c = 299_792_458.0
-        lam = c / float(np.nanmean(freq_list))
-        theta_rad = 0.5 * lam / umax
-        cell = max(0.1, min(60.0, np.degrees(theta_rad) * 3600.0 / 5.0))
-        return float(cell)
-    except (OSError, RuntimeError, KeyError, ValueError):
-        # CASA-only fallback using casacore tables if daskms missing
         try:
-            with table(f"{ms_path}::MAIN", readonly=True) as main_tbl:
-                uvw0 = main_tbl.getcol("UVW", 0, min(10000, main_tbl.nrows()))
-                umax = float(np.nanmax(np.abs(uvw0[:, 0])))
-            with table(f"{ms_path}::SPECTRAL_WINDOW", readonly=True) as spw:
-                chan = spw.getcol("CHAN_FREQ")
-                if hasattr(chan, "__array__"):
-                    freq_scalar = float(np.nanmean(chan))
-                else:
-                    freq_scalar = float(np.nanmean(np.asarray(chan)))
-            if umax <= 0 or not np.isfinite(freq_scalar):
-                return 2.0
-            c = 299_792_458.0
-            lam = c / freq_scalar
-            theta_rad = 0.5 * lam / umax
-            cell = max(0.1, min(60.0, np.degrees(theta_rad) * 3600.0 / 5.0))
-            return float(cell)
-        except (OSError, RuntimeError, KeyError, ValueError):
-            return 2.0
+            umax, ddids = _uv_groups_daskms(ms_path)
+        except (ImportError, OSError, RuntimeError, KeyError, ValueError) as exc:
+            LOG.warning(
+                "dask-ms could not read %s (%s); using CASA tables for cell size", ms_path, exc
+            )
+            umax, ddids = _uv_groups_casa(ms_path)
+        return _cell_from_uv(umax, _mean_group_freq(ms_path, ddids))
+    except (OSError, RuntimeError, KeyError, ValueError) as exc:
+        raise RuntimeError(
+            f"Cannot determine cell size from {ms_path}: {exc}. Set cell_arcsec explicitly."
+        ) from exc
 
 
 # Masking Utilities

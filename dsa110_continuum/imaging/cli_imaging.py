@@ -686,7 +686,7 @@ def image_ms(
         using the formula: cell = (λ / 2·umax) / 5.
 
     Quality Tiers:
-        - development: 4x coarser cell size, max 300 iterations, NVSS threshold 10 mJy.
+        - development: 4x coarser automatic cell size, max 300 iterations, NVSS threshold 10 mJy.
           NON-SCIENCE QUALITY - for code testing only. Data is always reordered.
         - standard: Full quality imaging (recommended for science).
         - high_precision: Enhanced settings with 2000+ iterations, NVSS threshold 5 mJy.
@@ -837,7 +837,8 @@ def image_ms(
         # Best-effort; continue even if temp prep fails
         pass
     datacolumn = detect_datacolumn(ms_path)
-    if cell_arcsec is None or cell_arcsec == "auto":
+    auto_cell = cell_arcsec is None or cell_arcsec == "auto"
+    if auto_cell:
         cell_arcsec = default_cell_arcsec(ms_path)
 
     # Backwards compatibility: accept deprecated nvss_min_mjy alias
@@ -890,9 +891,8 @@ def image_ms(
             "   Results will have reduced angular resolution and deconvolution quality.\n"
             "=" * 80
         )
-        # Coarser resolution (4x default cell size)
-        default_cell = default_cell_arcsec(ms_path)
-        if abs(cell_arcsec - default_cell) < 0.01:  # Only adjust if using default cell size
+        # Coarser resolution (4x automatic cell size); an explicit cell size is kept
+        if auto_cell:
             cell_arcsec = cell_arcsec * 4.0
             # Recalculate imsize for new cell size
             calculated_imsize = int(np.ceil(desired_extent_arcsec / cell_arcsec))
