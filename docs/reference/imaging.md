@@ -38,7 +38,7 @@ dataclass.
 `nterms=2`, `niter=10000`, `auto_mask=4.0`, `auto_threshold=0.5`, `robust=0.0`,
 multiscale scales `[0, 5, 15, 45]` pixels.
 
-**Development tier**: cell ×4 coarser, `niter ≤ 300`, unicat threshold 10 mJy.
+**Development tier**: automatic cell ×4 coarser (an explicit cell is kept), `niter ≤ 300`, unicat threshold 10 mJy.
 Explicitly flagged non-science quality in the source.
 
 ---
